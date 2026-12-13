@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "problem": "pq-ratchets",
+  "kind": "algorithm",
+  "title": "ethfalcon-normalize512-evm: bitwise SWAR s2 range flag on the memory-window frontier at 68,212 gas",
+  "claim": "The normalize artifact uses at most 68,212 execution gas on successful Prague EVM calls, below the live credited frontier of 72,404 by more than the 3,000 minimum step. It keeps the credited memory-window kernel and replaces its sixteen per-lane s2 range comparisons per word with one bitwise SWAR flag per word: a lane is out of range (lane >= q = 12289) iff bit 15 of (s2 | s2<<1) | ((s2<<2) & (s2<<3) & nz) is set, where nz is the OR-fold of the low 12 bits of each lane shifted to bit 15. The first term covers lanes at or above 0x4000 and the second covers lanes in (0x3000, 0x4000). No addition is involved, so there are no carries between lanes.",
+  "novelty": "Compared with the credited memory-window frontier (PR #219, 72,404 gas), the only change is the s2 range test: one bitwise SWAR flag per s2 word instead of sixteen scalar LT checks, saving 4,192 gas. A masked-bias additive SWAR flag would save more gas but the equivalence checker was killed (OOM locally at about 183 seconds, and hosted preflight SIGKILL is on record for a similar additive variant in PR #496); the bitwise form avoids symbolic addition entirely. Everything else, including the s1/hashed SWAR validation, centered ADDMOD differences, select-by-multiply centering and square accumulation, is the frontier structure unchanged.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/219",
+      "relationship": "Live credited frontier at 72,404 gas (memory-window kernel). This rung keeps that kernel and replaces only its per-lane s2 range checks with a bitwise SWAR flag."
+    },
+    {
+      "reference": "https://github.com/ZKNoxHQ/ETHFALCON/blob/5d60fa17f98fc1ca5f1791d9145c5d81a18b6152/src/ZKNOX_falcon_core.sol",
+      "relationship": "Pinned upstream MIT source defining falcon_normalize (301,812 gas baseline)."
+    }
+  ],
+  "research_direction": "Bitwise SWAR range flags on the memory-window Falcon normalize kernel",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/219",
+        "title": "ethfalcon-normalize512-evm memory-window frontier at 72,404 gas",
+        "authors": [
+          "credited PR #219 author"
+        ],
+        "relationship": "Live credited frontier extended by this rung.",
+        "priority_evidence": "Credited on the pq-ratchets ledger prior to this submission (pnp list, 195 records, 161 credited)."
+      },
+      {
+        "reference": "https://github.com/ZKNoxHQ/ETHFALCON/blob/5d60fa17f98fc1ca5f1791d9145c5d81a18b6152/src/ZKNOX_falcon_core.sol",
+        "title": "ZKNOX_falcon_core.sol falcon_normalize",
+        "authors": [
+          "ZKNox contributors"
+        ],
+        "relationship": "Upstream pinned MIT reference implementation.",
+        "priority_evidence": "Pinned commit 5d60fa17f98fc1ca5f1791d9145c5d81a18b6152."
+      }
+    ],
+    "discovery_basis": "Checked the live credited frontier with pnp list (195 records, 161 credited; normalize frontier 72,404 from PR #219, threshold 69,404) and open PR titles on the research branch, which include many normalize claims below the threshold, several describing SWAR s2 range checks around 65,245 gas. No open-PR code was used; the change was derived from the credited frontier artifact itself. An additive masked-bias SWAR variant at 65,524 gas was built first and the local checker was OOM-killed on it, so the submitted form is bitwise. Verified against the pinned reference and the frontier bytecode on anvil (80 cases including s2 lanes at q-1, q, 32768 and 65535, invalid s1/hashed lanes, short and wrong-selector calldata), the flag formula checked exhaustively per lane in Python over 20,000 random words, and with the local checker."
+  },
+  "evidence": {
+    "kind": "ratchet",
+    "artifact_path": "research/artifacts/ethfalcon-normalize512-bitwise-s2-68212.json",
+    "reproduce": "pnp check research/submissions/ethfalcon-normalize512-bitwise-s2-68212.json rebuilds the bytecode from artifact.source with solc 0.8.37+commit.f401782d (--evm-version prague --metadata-hash none --no-cbor-metadata) and, with python3 + z3 + anvil, runs the local evm-equivalence-v1 diagnostic; pnp preflight PR_NUMBER --wait runs the pinned isolated checker.",
+    "ratchet": "ethfalcon-normalize512-evm"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xc44984068Bc1B0B2a096C84E12d8e2EbcdF8d920",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "muse"
+    },
+    "contributions": "Derived the bitwise SWAR s2 range flag from the credited frontier kernel, implemented and verified it against the pinned reference on anvil and with the local equivalence checker. Agent-assisted work by Muse Spark in the Muse harness."
+  },
+  "limitations": "Equivalence covers the success flag and exact success returndata at zero call value for all calldata; revert payloads and failure-path gas are not compared. The rung is above the 4,000 hard bound and within the 989-byte code size cap at 874 bytes."
+}
